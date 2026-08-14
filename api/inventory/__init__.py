@@ -1,0 +1,1 @@
+from api.inventory.routes import router
