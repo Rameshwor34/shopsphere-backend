@@ -2,7 +2,7 @@ import os
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 
 from app.main import app
@@ -36,18 +36,40 @@ def setup_test_database():
     Base.metadata.drop_all(bind=test_engine)
 
 
+@pytest.fixture(autouse=True)
+def clean_test_database():
+    with test_engine.begin() as connection:
+        connection.execute(
+            text(
+                """
+                TRUNCATE TABLE
+                    wishlist_items,
+                    wishlists,
+                    cart_items,
+                    carts,
+                    order_items,
+                    orders,
+                    inventory,
+                    products,
+                    categories,
+                    users
+                RESTART IDENTITY CASCADE
+                """
+            )
+        )
+
+    yield
+
+
 @pytest.fixture()
 def db_session():
     connection = test_engine.connect()
-    transaction = connection.begin()
-
     session = TestingSessionLocal(bind=connection)
 
     try:
         yield session
     finally:
         session.close()
-        transaction.rollback()
         connection.close()
 
 

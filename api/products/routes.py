@@ -3,9 +3,10 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from api.dependencies import get_db
+from models.category import Category
 from models.product import Product
 from schemas.product import ProductCreate, ProductResponse
-from models.category import Category
+
 
 router = APIRouter(
     prefix="/products",
@@ -23,14 +24,17 @@ def create_product(
     db: Session = Depends(get_db),
 ) -> Product:
 
-    category = db.get(Category, product.category_id)
+    category = db.get(
+        Category,
+        product.category_id,
+    )
 
     if category is None:
-    	raise HTTPException(
-          status_code=status.HTTP_404_NOT_FOUND,
-          detail="Category not found",
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Category not found",
         )
-    
+
     new_product = Product(
         name=product.name,
         description=product.description,
@@ -68,7 +72,10 @@ def get_product(
     product_id: int,
     db: Session = Depends(get_db),
 ) -> Product:
-    product = db.get(Product, product_id)
+    product = db.get(
+        Product,
+        product_id,
+    )
 
     if product is None:
         raise HTTPException(

@@ -6,7 +6,7 @@ from api.categories.routes import router as categories_router
 from api.products.routes import router as products_router
 from api.wishlist.routes import router as wishlist_router
 from api.inventory.routes import router as inventory_router
-
+from api.orders import router as orders_router
 
 app = FastAPI(
     title="ShopSphere API",
@@ -21,7 +21,7 @@ app.include_router(auth_router)
 app.include_router(cart_router)
 app.include_router(wishlist_router)
 app.include_router(inventory_router)
-
+app.include_router(orders_router)
 
 @app.get(
     "/",
