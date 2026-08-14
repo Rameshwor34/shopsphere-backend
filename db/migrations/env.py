@@ -11,6 +11,7 @@ from pathlib import Path
 sys.path.append(str(Path(__file__).resolve().parents[2]))
 
 from db.base import Base
+import models
 from core.config import settings
 
 # this is the Alembic Config object, which provides
