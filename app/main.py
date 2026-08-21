@@ -8,6 +8,7 @@ from api.wishlist.routes import router as wishlist_router
 from api.inventory.routes import router as inventory_router
 from api.orders import router as orders_router
 from api.coupons.routes import router as coupons_router
+from api.reviews.routes import router as reviews_router
 
 app = FastAPI(
     title="ShopSphere API",
@@ -24,6 +25,7 @@ app.include_router(wishlist_router)
 app.include_router(inventory_router)
 app.include_router(orders_router)
 app.include_router(coupons_router)
+app.include_router(reviews_router)
 
 @app.get(
     "/",
@@ -34,3 +36,6 @@ def root() -> dict[str, str]:
         "message": "Welcome to ShopSphere API",
         "status": "running",
     }
+
+
+

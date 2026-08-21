@@ -50,6 +50,7 @@ def clean_test_database():
                     order_items,
                     orders,
                     coupons,
+                    reviews,
                     inventory,
                     products,
                     categories,
@@ -88,3 +89,4 @@ def client(db_session):
         yield test_client
 
     app.dependency_overrides.clear()
+
