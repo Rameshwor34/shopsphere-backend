@@ -37,7 +37,7 @@ class Coupon(BaseModel):
     )
 
     expires_at: Mapped[datetime | None] = mapped_column(
-        DateTime,
+        DateTime(timezone=True),
         nullable=True,
     )
 
@@ -51,3 +51,4 @@ class Coupon(BaseModel):
         default=0,
         nullable=False,
     )
+

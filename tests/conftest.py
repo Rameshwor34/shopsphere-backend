@@ -5,6 +5,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 
+import models
 from app.main import app
 from api.dependencies import get_db
 from db.base import Base
@@ -43,6 +44,7 @@ def clean_test_database():
             text(
                 """
                 TRUNCATE TABLE
+                    notifications,
                     wishlist_items,
                     wishlists,
                     cart_items,
@@ -89,4 +91,3 @@ def client(db_session):
         yield test_client
 
     app.dependency_overrides.clear()
-

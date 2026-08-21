@@ -421,7 +421,7 @@ def test_order_with_invalid_coupon(client: TestClient):
 
     assert response.status_code == 400
 
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 
 def test_order_with_inactive_coupon(client: TestClient):
@@ -476,7 +476,7 @@ def test_order_with_expired_coupon(client: TestClient):
             "discount_type": "percentage",
             "discount_value": 20,
             "expires_at": (
-                datetime.utcnow() - timedelta(days=1)
+                datetime.now(UTC) - timedelta(days=1)
             ).isoformat(),
         },
     )
@@ -643,3 +643,4 @@ def test_order_without_coupon(client: TestClient):
     assert data["coupon_code"] is None
     assert data["discount_amount"] == 0.0
     assert data["total_amount"] == 200.0
+

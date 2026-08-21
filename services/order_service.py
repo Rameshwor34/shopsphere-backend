@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import UTC, datetime
 
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
@@ -66,7 +66,7 @@ def create_order(
 
         if (
             coupon.expires_at is not None
-            and coupon.expires_at <= datetime.utcnow()
+            and coupon.expires_at.replace(tzinfo=UTC) <= datetime.now(UTC)
         ):
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
@@ -177,3 +177,5 @@ def create_order(
     db.refresh(order)
 
     return order
+
+
