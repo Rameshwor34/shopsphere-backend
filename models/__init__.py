@@ -6,3 +6,4 @@ from models.cart import Cart, CartItem
 from models.wishlist import Wishlist, WishlistItem
 from models.order import Order
 from models.order_item import OrderItem
+from models.coupon import Coupon

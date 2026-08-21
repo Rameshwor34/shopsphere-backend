@@ -49,6 +49,7 @@ def clean_test_database():
                     carts,
                     order_items,
                     orders,
+                    coupons,
                     inventory,
                     products,
                     categories,

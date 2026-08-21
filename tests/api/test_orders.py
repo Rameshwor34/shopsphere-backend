@@ -298,3 +298,348 @@ def test_create_order_requires_authentication(client: TestClient):
     response = client.post("/orders")
 
     assert response.status_code == 401
+def test_order_with_percentage_coupon(client: TestClient):
+    headers = register_and_login(client)
+
+    product_id = create_product(
+        client,
+        headers,
+    )
+
+    cart_response = client.post(
+        "/cart/items",
+        headers=headers,
+        json={
+            "product_id": product_id,
+            "quantity": 2,
+        },
+    )
+
+    assert cart_response.status_code in (200, 201)
+
+    coupon_response = client.post(
+        "/coupons",
+        json={
+            "code": "save20",
+            "discount_type": "percentage",
+            "discount_value": 20,
+        },
+        headers=headers,
+    )
+
+    assert coupon_response.status_code == 201
+
+    response = client.post(
+        "/orders",
+        json={
+            "coupon_code": "SAVE20",
+        },
+        headers=headers,
+    )
+
+    assert response.status_code == 201
+
+    data = response.json()
+
+    assert data["coupon_code"] == "SAVE20"
+    assert data["discount_amount"] == 40.0
+    assert data["total_amount"] == 160.0
+
+def test_order_with_fixed_coupon(client: TestClient):
+    headers = register_and_login(client)
+
+    product_id = create_product(
+        client,
+        headers,
+    )
+
+    cart_response = client.post(
+        "/cart/items",
+        headers=headers,
+        json={
+            "product_id": product_id,
+            "quantity": 2,
+        },
+    )
+
+    assert cart_response.status_code in (200, 201)
+
+    coupon_response = client.post(
+        "/coupons",
+        json={
+            "code": "SAVE30",
+            "discount_type": "fixed",
+            "discount_value": 30,
+        },
+        headers=headers,
+    )
+
+    assert coupon_response.status_code == 201
+
+    response = client.post(
+        "/orders",
+        json={
+            "coupon_code": "SAVE30",
+        },
+        headers=headers,
+    )
+
+    assert response.status_code == 201
+
+    data = response.json()
+
+    assert data["coupon_code"] == "SAVE30"
+    assert data["discount_amount"] == 30.0
+    assert data["total_amount"] == 170.0
+
+def test_order_with_invalid_coupon(client: TestClient):
+    headers = register_and_login(client)
+
+    product_id = create_product(
+        client,
+        headers,
+    )
+
+    cart_response = client.post(
+        "/cart/items",
+        headers=headers,
+        json={
+            "product_id": product_id,
+            "quantity": 2,
+        },
+    )
+
+    assert cart_response.status_code in (200, 201)
+
+    response = client.post(
+        "/orders",
+        json={
+            "coupon_code": "DOESNOTEXIST",
+        },
+        headers=headers,
+    )
+
+    assert response.status_code == 400
+
+from datetime import datetime, timedelta
+
+
+def test_order_with_inactive_coupon(client: TestClient):
+    headers = register_and_login(client)
+
+    product_id = create_product(client, headers)
+
+    client.post(
+        "/cart/items",
+        headers=headers,
+        json={"product_id": product_id, "quantity": 2},
+    )
+
+    coupon_response = client.post(
+        "/coupons",
+        headers=headers,
+        json={
+            "code": "INACTIVE20",
+            "discount_type": "percentage",
+            "discount_value": 20,
+            "is_active": False,
+        },
+    )
+
+    assert coupon_response.status_code == 201
+
+    response = client.post(
+        "/orders",
+        headers=headers,
+        json={"coupon_code": "INACTIVE20"},
+    )
+
+    assert response.status_code == 400
+
+
+def test_order_with_expired_coupon(client: TestClient):
+    headers = register_and_login(client)
+
+    product_id = create_product(client, headers)
+
+    client.post(
+        "/cart/items",
+        headers=headers,
+        json={"product_id": product_id, "quantity": 2},
+    )
+
+    coupon_response = client.post(
+        "/coupons",
+        headers=headers,
+        json={
+            "code": "EXPIRED20",
+            "discount_type": "percentage",
+            "discount_value": 20,
+            "expires_at": (
+                datetime.utcnow() - timedelta(days=1)
+            ).isoformat(),
+        },
+    )
+
+    assert coupon_response.status_code == 201
+
+    response = client.post(
+        "/orders",
+        headers=headers,
+        json={"coupon_code": "EXPIRED20"},
+    )
+
+    assert response.status_code == 400
+
+
+def test_coupon_usage_count_increments(client: TestClient):
+    headers = register_and_login(client)
+
+    product_id = create_product(client, headers)
+
+    client.post(
+        "/cart/items",
+        headers=headers,
+        json={"product_id": product_id, "quantity": 1},
+    )
+
+    coupon_response = client.post(
+        "/coupons",
+        headers=headers,
+        json={
+            "code": "ONETIME",
+            "discount_type": "percentage",
+            "discount_value": 20,
+            "usage_limit": 1,
+        },
+    )
+
+    assert coupon_response.status_code == 201
+
+    coupon_id = coupon_response.json()["id"]
+
+    order_response = client.post(
+        "/orders",
+        headers=headers,
+        json={"coupon_code": "ONETIME"},
+    )
+
+    assert order_response.status_code == 201
+
+    coupon_check = client.get(
+        f"/coupons/{coupon_id}",
+        headers=headers,
+    )
+
+    assert coupon_check.status_code == 200
+    assert coupon_check.json()["usage_count"] == 1
+
+
+def test_coupon_usage_limit_reached(client: TestClient):
+    headers = register_and_login(client)
+
+    product_id = create_product(client, headers)
+
+    coupon_response = client.post(
+        "/coupons",
+        headers=headers,
+        json={
+            "code": "LIMITED",
+            "discount_type": "percentage",
+            "discount_value": 20,
+            "usage_limit": 1,
+        },
+    )
+
+    assert coupon_response.status_code == 201
+
+    client.post(
+        "/cart/items",
+        headers=headers,
+        json={"product_id": product_id, "quantity": 1},
+    )
+
+    first_order = client.post(
+        "/orders",
+        headers=headers,
+        json={"coupon_code": "LIMITED"},
+    )
+
+    assert first_order.status_code == 201
+
+    # Add another item for the second order.
+    client.post(
+        "/cart/items",
+        headers=headers,
+        json={"product_id": product_id, "quantity": 1},
+    )
+
+    second_order = client.post(
+        "/orders",
+        headers=headers,
+        json={"coupon_code": "LIMITED"},
+    )
+
+    assert second_order.status_code == 400
+
+
+def test_fixed_coupon_cannot_make_total_negative(client: TestClient):
+    headers = register_and_login(client)
+
+    product_id = create_product(client, headers)
+
+    client.post(
+        "/cart/items",
+        headers=headers,
+        json={"product_id": product_id, "quantity": 1},
+    )
+
+    coupon_response = client.post(
+        "/coupons",
+        headers=headers,
+        json={
+            "code": "BIGDISCOUNT",
+            "discount_type": "fixed",
+            "discount_value": 500,
+        },
+    )
+
+    assert coupon_response.status_code == 201
+
+    response = client.post(
+        "/orders",
+        headers=headers,
+        json={"coupon_code": "BIGDISCOUNT"},
+    )
+
+    assert response.status_code == 201
+
+    data = response.json()
+
+    assert data["discount_amount"] == 100.0
+    assert data["total_amount"] == 0.0
+
+
+def test_order_without_coupon(client: TestClient):
+    headers = register_and_login(client)
+
+    product_id = create_product(client, headers)
+
+    client.post(
+        "/cart/items",
+        headers=headers,
+        json={"product_id": product_id, "quantity": 2},
+    )
+
+    response = client.post(
+        "/orders",
+        headers=headers,
+    )
+
+    assert response.status_code == 201
+
+    data = response.json()
+
+    assert data["coupon_code"] is None
+    assert data["discount_amount"] == 0.0
+    assert data["total_amount"] == 200.0

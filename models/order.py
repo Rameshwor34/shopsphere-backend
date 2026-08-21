@@ -28,6 +28,17 @@ class Order(BaseModel):
         nullable=False,
     )
 
+    coupon_code: Mapped[str | None] = mapped_column(
+        String(50),
+        nullable=True,
+    )
+
+    discount_amount: Mapped[float] = mapped_column(
+        Float,
+        default=0.0,
+        nullable=False,
+    )
+
     user = relationship(
         "User",
         back_populates="orders",

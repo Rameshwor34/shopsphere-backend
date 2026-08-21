@@ -3,12 +3,13 @@ from sqlalchemy.orm import Session
 
 from api.dependencies import get_current_user, get_db
 from models.cart import Cart, CartItem
+from models.coupon import Coupon
 from models.inventory import Inventory
 from models.order import Order
 from models.order_item import OrderItem
 from models.product import Product
 from models.user import User
-from schemas.order import OrderResponse
+from schemas.order import OrderCreate, OrderResponse
 
 
 router = APIRouter(
@@ -25,6 +26,8 @@ def build_order_response(
         user_id=order.user_id,
         status=order.status,
         total_amount=order.total_amount,
+        coupon_code=order.coupon_code,
+        discount_amount=order.discount_amount,
         items=[
             {
                 "id": item.id,
@@ -45,6 +48,7 @@ def build_order_response(
     status_code=status.HTTP_201_CREATED,
 )
 def create_order(
+    order_data: OrderCreate | None = None,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -72,16 +76,63 @@ def create_order(
             detail="Cart is empty",
         )
 
+    coupon_code = (
+        order_data.coupon_code
+        if order_data is not None
+        else None
+    )
+
+    coupon = None
+
+    if coupon_code:
+        coupon = (
+            db.query(Coupon)
+            .filter(Coupon.code == coupon_code.strip().upper())
+            .first()
+        )
+
+        if coupon is None:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Invalid coupon",
+            )
+
+        if not coupon.is_active:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Coupon is inactive",
+            )
+
+        if (
+            coupon.expires_at is not None
+            and coupon.expires_at <= __import__("datetime").datetime.utcnow()
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Coupon has expired",
+            )
+
+        if (
+            coupon.usage_limit is not None
+            and coupon.usage_count >= coupon.usage_limit
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Coupon usage limit reached",
+            )
+
     order = Order(
         user_id=current_user.id,
         status="pending",
         total_amount=0.0,
+        coupon_code=coupon.code if coupon else None,
+        discount_amount=0.0,
     )
 
     db.add(order)
     db.flush()
 
-    total_amount = 0.0
+    subtotal = 0.0
 
     for cart_item in cart_items:
         product = db.get(
@@ -127,12 +178,34 @@ def create_order(
         inventory.quantity -= cart_item.quantity
         product.stock = inventory.quantity
 
-        total_amount += (
-            product.price * cart_item.quantity
+        subtotal += product.price * cart_item.quantity
+
+    subtotal = round(subtotal, 2)
+
+    discount_amount = 0.0
+
+    if coupon:
+        if coupon.discount_type == "percentage":
+            discount_amount = subtotal * (
+                coupon.discount_value / 100
+            )
+        elif coupon.discount_type == "fixed":
+            discount_amount = coupon.discount_value
+
+        discount_amount = min(
+            round(discount_amount, 2),
+            subtotal,
         )
 
+        coupon.usage_count += 1
+
+    order.discount_amount = round(
+        discount_amount,
+        2,
+    )
+
     order.total_amount = round(
-        total_amount,
+        subtotal - discount_amount,
         2,
     )
 
