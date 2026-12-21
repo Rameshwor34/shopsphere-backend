@@ -1,5 +1,7 @@
 # ShopSphere API
 
+[**Open website**](https://rameshwor34.github.io/shopsphere-backend/)
+
 A production-style E-Commerce Backend built with FastAPI.
 
 ## Tech Stack
